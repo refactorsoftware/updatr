@@ -90,6 +90,10 @@ func main() {
 }
 
 func run() int {
+	// sudo runs us as its SUDO_ASKPASS helper: `updatr --askpass SOCKET prompt`.
+	if len(os.Args) >= 3 && os.Args[1] == askpassFlag {
+		return askpassClient(os.Args[2])
+	}
 	initColors()
 
 	var (
@@ -196,15 +200,18 @@ Flags:
 
 	// Let Ctrl-C reach the child (same process group) and then stop the run.
 	var interrupted atomic.Bool
+	interruptCh := make(chan struct{})
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		for range sigs {
-			interrupted.Store(true)
+			if !interrupted.Swap(true) {
+				close(interruptCh)
+			}
 		}
 	}()
 
-	stopSudo := prepareSudo(tasks, shell, *dryRun, &interrupted)
+	stopSudo := prepareSudo(tasks, shell, *dryRun, &interrupted, interruptCh)
 	defer stopSudo()
 
 	var results []result

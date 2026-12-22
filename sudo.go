@@ -8,16 +8,13 @@ import (
 	"os/exec"
 	"strings"
 	"sync/atomic"
-	"time"
-
-	"golang.org/x/term"
 )
 
 // prepareSudo runs the sudo_if checks of the selected tasks before anything
 // else runs. If any check says a password will be needed, it asks for it once
-// now, while the user is likely still at the keyboard, and keeps sudo's
-// cached credentials fresh until the returned stop function is called.
-func prepareSudo(tasks []Task, shell string, dryRun bool, interrupted *atomic.Bool) (stop func()) {
+// now, while the user is likely still at the keyboard, and hands it to sudo
+// for the rest of the run (see askpass.go) until stop is called.
+func prepareSudo(tasks []Task, shell string, dryRun bool, interrupted *atomic.Bool, interruptCh <-chan struct{}) (stop func()) {
 	noop := func() {}
 	var need []string
 	for _, t := range tasks {
@@ -62,34 +59,7 @@ func prepareSudo(tasks []Task, shell string, dryRun bool, interrupted *atomic.Bo
 
 	fmt.Printf("\n%s%s will need your admin password. Asking now so the run isn't held up later.%s\n",
 		bold, strings.Join(need, ", "), reset)
-	if !isTerminal(os.Stdin) {
-		fmt.Printf("%sNo terminal to ask on; %s may fail when it needs the password.%s\n", yellow, strings.Join(need, ", "), reset)
-		return noop
-	}
-	v := exec.Command("sudo", "-v")
-	v.Stdin, v.Stdout, v.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := v.Run(); err != nil {
-		if !interrupted.Load() {
-			fmt.Printf("%sNo password given; %s may stop to ask again or fail.%s\n", yellow, strings.Join(need, ", "), reset)
-		}
-		return noop
-	}
-
-	// sudo forgets the password after a few minutes; refresh it until done.
-	done := make(chan struct{})
-	go func() {
-		tick := time.NewTicker(60 * time.Second)
-		defer tick.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-tick.C:
-				exec.Command("sudo", "-n", "-v").Run()
-			}
-		}
-	}()
-	return func() { close(done) }
+	return acquireSudo(need, interruptCh)
 }
 
 // selfRef points a leading "updatr" at this binary, so built-in checks
@@ -105,8 +75,6 @@ func selfRef(cmd string) string {
 	}
 	return "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' " + rest
 }
-
-func isTerminal(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
 
 // brewNeedsSudo implements `updatr --brew-needs-sudo`. It refreshes Homebrew,
 // then exits 0 if any outdated cask installs or removes a macOS installer

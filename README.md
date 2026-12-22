@@ -150,6 +150,19 @@ command. If one exits 0, updatr asks for your password once, right then, and
 keeps it fresh until the run finishes, so the task's own `sudo` doesn't stop to
 ask. If every check exits 1, you're not asked at all.
 
+updatr checks the password with sudo (you get three tries), then for the rest
+of the run sets `SUDO_ASKPASS` to a small helper that hands the password to
+sudo whenever sudo asks. This matters for Homebrew: its own `sudo` calls don't
+reuse the password sudo has cached for your terminal, but Homebrew does use
+`SUDO_ASKPASS` when it's set. sudo still uses its cache first and only runs
+the helper when it really needs a password.
+
+The password stays in updatr's memory for the run only. The helper fetches it
+over a Unix socket in a private temporary folder that only your user can open;
+it's never put in an environment variable, a command line or a file. When the
+run ends, updatr wipes it from memory and deletes the folder. If your sudo
+doesn't need a password at all, updatr doesn't ask for one.
+
 **Homebrew.** Most upgrades need no password, but apps that install with a
 macOS installer package (for example `session-manager-plugin`) do. The
 built-in check `updatr --brew-needs-sudo` runs `brew update`, then exits 0 only
@@ -179,7 +192,8 @@ doesn't ask, and the task runs anyway (it may stop to ask later).
 Notes:
 - Checks only run for tasks selected in this run whose program is installed.
   `--dry-run` shows the checks without running them.
-- If you cancel the prompt or there's no terminal (a scheduled run, say),
+- If you press Ctrl-C at the prompt, the run stops. If you give no password,
+  get it wrong three times, or there's no terminal (a scheduled run, say),
   updatr warns and carries on; those tasks may fail when they reach `sudo`.
 - To make the prompt a fingerprint tap, macOS can use Touch ID for sudo: see
   `/etc/pam.d/sudo_local.template` on your Mac.
@@ -202,3 +216,7 @@ commands = ["git pull --ff-only"]
 
 A dry run still does the `requires` checks, so it shows a skipped task and
 explains why before you run anything for real.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
