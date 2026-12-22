@@ -4,6 +4,26 @@ Runs the update commands you list in `~/.updatr.toml`, one task after another, t
 
 ## Install
 
+On macOS or Linux (arm64 or x86_64):
+
+    curl -fsSL https://raw.githubusercontent.com/refactorsoftware/updatr/main/install.sh | sh
+
+This downloads the latest release for your machine, checks it against the
+release's `checksums.txt`, and installs it to `~/.local/bin/updatr`. Run the same
+command again to upgrade. To change the defaults:
+
+    curl -fsSL https://raw.githubusercontent.com/refactorsoftware/updatr/main/install.sh | UPDATR_VERSION=v0.1.4 UPDATR_INSTALL_DIR="$HOME/bin" sh
+
+You can read [`install.sh`](install.sh) before running it.
+
+**Downloading by hand?** Builds are on the [releases page](https://github.com/refactorsoftware/updatr/releases).
+On macOS, a binary downloaded in a web browser is blocked by Gatekeeper because
+it isn't notarized. Clear the block with
+`xattr -d com.apple.quarantine path/to/updatr`, or use the install command
+above, which doesn't trigger it.
+
+**From source** (needs Go):
+
     make install        # builds and copies to ~/.local/bin/updatr
 
 On first run, updatr creates `~/.updatr.toml` with no tasks, just comments and a commented-out example (or run `updatr --init`). Add your tasks there.
