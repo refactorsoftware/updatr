@@ -8,8 +8,8 @@
 #   name      (required) label shown in output; also used to pick tasks on
 #             the command line: `updatr brew npm`
 #   commands  (required) list of shell commands to run
-#   requires  optional command name or file path; the task is skipped if it
-#             isn't found. Defaults to the first word of the first command.
+#   requires  optional program name or file path; the task is skipped if it
+#             isn't found. Defaults to the program the first command runs.
 #   enabled   optional, default true. Disabled tasks only run when named on
 #             the command line, with --with NAME, or with --all.
 #   dir       optional working directory for the commands
@@ -23,17 +23,56 @@
 # Run `updatr --list` to check your tasks, and `updatr --dry-run` to see
 # what would run without running it.
 #
-# Example (remove the leading "# " to use):
+# Important: commands run in a fresh, non-interactive shell that does NOT
+# read your .zshrc or .bashrc. Programs on your PATH work as usual, but
+# shell functions and aliases those files define (omz, nvm, ...) don't.
+# The examples below show how to handle each kind of tool.
+#
+# Examples (remove the leading "# " to use):
+#
+# --- Settings for every task: stop tools from stopping to ask questions.
 #
 # [env]
 # NONINTERACTIVE = "1"
 #
+# --- A program on your PATH. Just list its commands; updatr checks that
+# --- the program exists and skips the task if it doesn't. Use the tool's
+# --- own "don't ask" flag (--yes, --quiet, -y) so the run isn't held up.
+#
 # [[task]]
 # name = "brew"
 # commands = ["brew update", "brew upgrade"]
+#
+# --- A task you only want sometimes. It runs with `updatr --with brew-cleanup`
+# --- or `updatr --all`. `requires` says which program to check for.
 #
 # [[task]]
 # name = "brew-cleanup"
 # enabled = false
 # requires = "brew"
 # commands = ["brew cleanup"]
+#
+# --- A tool that is really a script file. Call the script directly and point
+# --- `requires` at it. This is how to update oh-my-zsh: `omz update` is a
+# --- shell function, so updatr can't run it, but it only calls this script.
+#
+# [[task]]
+# name = "oh-my-zsh"
+# requires = "~/.oh-my-zsh/tools/upgrade.sh"
+# commands = ['ZSH="$HOME/.oh-my-zsh" zsh -f "$HOME/.oh-my-zsh/tools/upgrade.sh"']
+#
+# --- A shell function with no script to call (nvm, for example). Load the
+# --- file that defines it, then run it, in the same command.
+#
+# [[task]]
+# name = "node"
+# requires = "~/.nvm/nvm.sh"
+# commands = ['source "$HOME/.nvm/nvm.sh" && nvm install --lts --reinstall-packages-from=current']
+#
+# --- A command that needs sudo. updatr pauses for your password, so put
+# --- these last or run them on their own: `updatr macos`.
+#
+# [[task]]
+# name = "macos"
+# enabled = false
+# commands = ["sudo softwareupdate --install --all"]

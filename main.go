@@ -324,8 +324,17 @@ func runTask(t Task, shell string, dryRun bool, interrupted *atomic.Bool) result
 		req = firstWord(t.Commands[0])
 	}
 	if req != "" && !available(expandWith(req, t.Env)) {
-		fmt.Printf("%sskipped (%s not found)%s\n", yellow, req, reset)
-		return result{"SKIP", t.Name, "not installed", 0}
+		if strings.ContainsRune(req, '/') {
+			fmt.Printf("%sskipped: %s does not exist%s\n", yellow, req, reset)
+		} else {
+			fmt.Printf("%sskipped: %s not found on PATH%s\n", yellow, req, reset)
+			fmt.Printf("%s  If %s is a shell function or alias (set up by your .zshrc or .bashrc),\n"+
+				"  updatr can't see it: commands run in a fresh shell that skips those files.\n"+
+				"  Run the script it wraps instead, or source the file that defines it first,\n"+
+				"  and set requires = \"<path to that file>\". If %s is a real program,\n"+
+				"  make sure its folder is on PATH.%s\n", dim, req, req, reset)
+		}
+		return result{"SKIP", t.Name, req + " not found", 0}
 	}
 
 	dir := ""
@@ -402,17 +411,24 @@ func available(s string) bool {
 	return err == nil
 }
 
+// firstWord guesses which program a command runs, for the default
+// `requires` check. It looks past sudo/env-style wrappers and returns ""
+// when it can't tell (shell builtins, variable assignments, expansions).
 func firstWord(cmd string) string {
-	f := strings.Fields(cmd)
-	if len(f) == 0 {
-		return ""
+	wrappers := map[string]bool{"sudo": true, "env": true, "nice": true, "nohup": true, "time": true, "command": true, "exec": true}
+	builtins := map[string]bool{"source": true, ".": true, "cd": true, "export": true, "eval": true, "builtin": true, "if": true, "for": true, "while": true, "[": true, "[[": true, "{": true, "(": true}
+	for _, f := range strings.Fields(cmd) {
+		w := strings.Trim(f, `"'`)
+		switch {
+		case wrappers[w], strings.HasPrefix(w, "-"):
+			continue
+		case builtins[w], strings.ContainsAny(w, "=$`("):
+			return ""
+		default:
+			return w
+		}
 	}
-	w := strings.Trim(f[0], `"'`)
-	// Don't guess for env assignments, shell builtins or expansions.
-	if strings.ContainsAny(w, "=$`(") {
-		return ""
-	}
-	return w
+	return ""
 }
 
 // expand expands $VAR, ${VAR} and ${VAR:-default} from the environment.
