@@ -121,20 +121,50 @@ folder. Use the full path, or add it in `[env]`:
 PATH = "$HOME/.cargo/bin:$PATH"
 ```
 
-### Commands that need sudo
+### Commands that need your admin password
 
-updatr pauses for your password like any terminal command would. Keep these as
-disabled tasks you run on purpose, or put them last:
+A command that runs `sudo` stops to ask for your password, and if you've walked
+away, sudo gives up after a few minutes and the command fails. `sudo_if` avoids
+that: before any task starts, updatr runs each selected task's `sudo_if`
+command. If one exits 0, updatr asks for your password once, right then, and
+keeps it fresh until the run finishes, so the task's own `sudo` doesn't stop to
+ask. If every check exits 1, you're not asked at all.
+
+**Homebrew.** Most upgrades need no password, but apps that install with a
+macOS installer package (for example `session-manager-plugin`) do. The
+built-in check `updatr --brew-needs-sudo` runs `brew update`, then exits 0 only
+if an outdated cask will need your password, and prints which:
+
+```toml
+[[task]]
+name = "homebrew"
+sudo_if = "updatr --brew-needs-sudo"
+commands = ["brew update", "brew upgrade --yes"]
+```
+
+**Commands that always need it.** Use `sudo_if = "true"`:
 
 ```toml
 [[task]]
 name = "macos"
 enabled = false
+sudo_if = "true"
 commands = ["sudo softwareupdate --install --all"]
 ```
 
-The automatic check looks past `sudo`, so this task is skipped if
-`softwareupdate` is missing.
+**Your own check.** Any command works: exit 0 for "will need the password",
+1 for "won't". Any other result is treated as a failed check: updatr warns and
+doesn't ask, and the task runs anyway (it may stop to ask later).
+
+Notes:
+- Checks only run for tasks selected in this run whose program is installed.
+  `--dry-run` shows the checks without running them.
+- If you cancel the prompt or there's no terminal (a scheduled run, say),
+  updatr warns and carries on; those tasks may fail when they reach `sudo`.
+- To make the prompt a fingerprint tap, macOS can use Touch ID for sudo: see
+  `/etc/pam.d/sudo_local.template` on your Mac.
+- The automatic `requires` check looks past `sudo`, so the `macos` task above
+  is skipped if `softwareupdate` is missing.
 
 ### Updating something in a folder
 

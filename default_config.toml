@@ -14,6 +14,10 @@
 #             the command line, with --with NAME, or with --all.
 #   dir       optional working directory for the commands
 #   env       optional table of extra environment variables for this task
+#   sudo_if   optional command that exits 0 when this run of the task will
+#             need your admin password. updatr runs these checks first and,
+#             only if one says yes, asks for the password once before any
+#             task starts. `updatr --brew-needs-sudo` is a built-in check.
 #
 # Top-level keys (must come before any [[task]] or [env] block):
 #   shell     shell used to run commands (default: $SHELL, then /bin/sh)
@@ -38,9 +42,13 @@
 # --- A program on your PATH. Just list its commands; updatr checks that
 # --- the program exists and skips the task if it doesn't. Use the tool's
 # --- own "don't ask" flag (--yes, --quiet, -y) so the run isn't held up.
+# --- Some Homebrew apps (those that use a macOS installer package) need
+# --- your admin password to upgrade; sudo_if asks for it up front, and
+# --- only on runs where one of them is being upgraded.
 #
 # [[task]]
 # name = "brew"
+# sudo_if = "updatr --brew-needs-sudo"
 # commands = ["brew update", "brew upgrade"]
 #
 # --- A task you only want sometimes. It runs with `updatr --with brew-cleanup`
@@ -69,10 +77,11 @@
 # requires = "~/.nvm/nvm.sh"
 # commands = ['source "$HOME/.nvm/nvm.sh" && nvm install --lts --reinstall-packages-from=current']
 #
-# --- A command that needs sudo. updatr pauses for your password, so put
-# --- these last or run them on their own: `updatr macos`.
+# --- A command that always needs sudo. sudo_if = "true" asks for the
+# --- password up front whenever the task is part of the run.
 #
 # [[task]]
 # name = "macos"
 # enabled = false
+# sudo_if = "true"
 # commands = ["sudo softwareupdate --install --all"]

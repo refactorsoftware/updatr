@@ -32,6 +32,7 @@ type Task struct {
 	Enabled  *bool             `toml:"enabled"`
 	Dir      string            `toml:"dir"`
 	Env      map[string]string `toml:"env"`
+	SudoIf   string            `toml:"sudo_if"`
 }
 
 func (t Task) enabled() bool { return t.Enabled == nil || *t.Enabled }
@@ -54,8 +55,7 @@ var (
 )
 
 func initColors() {
-	fi, err := os.Stdout.Stat()
-	if err != nil || fi.Mode()&os.ModeCharDevice == 0 || os.Getenv("NO_COLOR") != "" {
+	if !isTerminal(os.Stdout) || os.Getenv("NO_COLOR") != "" {
 		return
 	}
 	bold, green, red, yellow, dim, reset = "\x1b[1m", "\x1b[32m", "\x1b[31m", "\x1b[33m", "\x1b[2m", "\x1b[0m"
@@ -100,6 +100,7 @@ func run() int {
 		initCfg = flag.Bool("init", false, "write the default config file and exit")
 		force   = flag.Bool("force", false, "with --init, overwrite an existing config")
 		showVer = flag.Bool("version", false, "print version and exit")
+		brewChk = flag.Bool("brew-needs-sudo", false, "for sudo_if: exit 0 if a pending Homebrew upgrade needs your admin password")
 		with    listFlag
 		skip    listFlag
 	)
@@ -130,6 +131,10 @@ Flags:
 		}
 		names = append(names, args[0])
 		args = args[1:]
+	}
+
+	if *brewChk {
+		return brewNeedsSudo()
 	}
 
 	if *showVer {
@@ -198,6 +203,9 @@ Flags:
 			interrupted.Store(true)
 		}
 	}()
+
+	stopSudo := prepareSudo(tasks, shell, *dryRun, &interrupted)
+	defer stopSudo()
 
 	var results []result
 	failed := false
@@ -310,20 +318,31 @@ func selectTasks(tasks []Task, only, with, skip []string, all bool) ([]Task, err
 	return out, nil
 }
 
-func runTask(t Task, shell string, dryRun bool, interrupted *atomic.Bool) result {
-	start := time.Now()
-	fmt.Printf("\n%s==> %s%s\n", bold, t.Name, reset)
-
+// taskEnv is the environment for a task's commands: ours plus the task's env.
+func taskEnv(t Task) []string {
 	env := os.Environ()
 	for _, k := range sortedKeys(t.Env) {
 		env = append(env, k+"="+expandWith(t.Env[k], t.Env))
 	}
+	return env
+}
 
+// installed reports whether the task's `requires` is present, and what was checked.
+func (t Task) installed() (string, bool) {
 	req := t.Requires
 	if req == "" {
 		req = firstWord(t.Commands[0])
 	}
-	if req != "" && !available(expandWith(req, t.Env)) {
+	return req, req == "" || available(expandWith(req, t.Env))
+}
+
+func runTask(t Task, shell string, dryRun bool, interrupted *atomic.Bool) result {
+	start := time.Now()
+	fmt.Printf("\n%s==> %s%s\n", bold, t.Name, reset)
+
+	env := taskEnv(t)
+
+	if req, ok := t.installed(); !ok {
 		if strings.ContainsRune(req, '/') {
 			fmt.Printf("%sskipped: %s does not exist%s\n", yellow, req, reset)
 		} else {
