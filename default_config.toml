@@ -37,9 +37,3 @@
 # enabled = false
 # requires = "brew"
 # commands = ["brew cleanup"]
-#
-# [[task]]
-# name = "dotfiles"
-# dir = "~/dotfiles"
-# env = { GIT_TERMINAL_PROMPT = "0" }
-# commands = ["git pull --ff-only"]
