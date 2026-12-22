@@ -142,10 +142,12 @@ Flags:
 	}
 
 	if _, err := os.Stat(*cfgPath); errors.Is(err, os.ErrNotExist) {
-		fmt.Fprintf(os.Stderr, "%sNo config found; creating default at %s%s\n", yellow, *cfgPath, reset)
+		fmt.Fprintf(os.Stderr, "%sNo config found; creating one at %s%s\n", yellow, *cfgPath, reset)
 		if rc := writeDefault(*cfgPath, false); rc != 0 {
 			return rc
 		}
+		fmt.Fprintln(os.Stderr, "Add your update tasks to it (there's a commented example inside), then run updatr again.")
+		return 0
 	}
 
 	cfg, err := loadConfig(*cfgPath)
@@ -165,7 +167,11 @@ Flags:
 		return 2
 	}
 	if len(tasks) == 0 {
-		fmt.Fprintln(os.Stderr, "updatr: no tasks to run")
+		if len(cfg.Tasks) == 0 {
+			fmt.Fprintf(os.Stderr, "updatr: no tasks configured; add some to %s\n", *cfgPath)
+		} else {
+			fmt.Fprintln(os.Stderr, "updatr: no tasks to run")
+		}
 		return 0
 	}
 

@@ -6,7 +6,7 @@ Runs the update commands you list in `~/.updatr.toml`, one task after another, t
 
     make install        # builds and copies to ~/.local/bin/updatr
 
-On first run, updatr writes a default config to `~/.updatr.toml` (or run `updatr --init`).
+On first run, updatr creates `~/.updatr.toml` with no tasks, just comments and a commented-out example (or run `updatr --init`). Add your tasks there.
 
 ## Usage
 
@@ -47,4 +47,4 @@ commands = ["git pull --ff-only"]
 ```
 
 Commands within a task stop at the first failure; later tasks still run.
-See `default_config.toml` for the full annotated default.
+See `default_config.toml` for the starter file, which documents every key.

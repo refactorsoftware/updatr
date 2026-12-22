@@ -1,52 +1,45 @@
 # updatr config
 #
-# Each [[task]] is run in order. Its commands run one after another through
-# the shell; if one fails, the rest of that task is skipped and updatr moves
-# on to the next task.
+# Add one [[task]] block per thing you want to update. Tasks run in order.
+# Each task's commands run one after another through your shell; if one
+# fails, the rest of that task is skipped and updatr moves on to the next.
 #
 # Task keys:
-#   name      (required) label shown in output; also used to select the task
-#             on the command line: `updatr brew claude`
+#   name      (required) label shown in output; also used to pick tasks on
+#             the command line: `updatr brew npm`
 #   commands  (required) list of shell commands to run
 #   requires  optional command name or file path; the task is skipped if it
 #             isn't found. Defaults to the first word of the first command.
-#   enabled   optional, default true. Disabled tasks only run when named
-#             explicitly on the command line (or with --all).
+#   enabled   optional, default true. Disabled tasks only run when named on
+#             the command line, with --with NAME, or with --all.
 #   dir       optional working directory for the commands
 #   env       optional table of extra environment variables for this task
 #
-# Top-level keys:
+# Top-level keys (must come before any [[task]] or [env] block):
 #   shell     shell used to run commands (default: $SHELL, then /bin/sh)
 #   [env]     environment variables set for every task. Values may refer to
-#             other variables, e.g. "$HOME/.oh-my-zsh".
-
-shell = "/bin/zsh"
-
-[env]
-NONINTERACTIVE = "1"
-HOMEBREW_NO_ENV_HINTS = "1"
-HOMEBREW_NO_ASK = "1"
-ZSH = "${ZSH:-$HOME/.oh-my-zsh}"
-
-[[task]]
-name = "oh-my-zsh"
-requires = "$ZSH/tools/upgrade.sh"
-commands = ["zsh \"$ZSH/tools/upgrade.sh\""]
-
-[[task]]
-name = "brew"
-commands = ["brew update", "brew upgrade --yes"]
-
-[[task]]
-name = "brew-cleanup"
-enabled = false
-requires = "brew"
-commands = ["brew cleanup"]
-
-[[task]]
-name = "gcloud"
-commands = ["gcloud components update --quiet"]
-
-[[task]]
-name = "claude"
-commands = ["claude update"]
+#             other variables, e.g. "${ZSH:-$HOME/.oh-my-zsh}".
+#
+# Run `updatr --list` to check your tasks, and `updatr --dry-run` to see
+# what would run without running it.
+#
+# Example (remove the leading "# " to use):
+#
+# [env]
+# NONINTERACTIVE = "1"
+#
+# [[task]]
+# name = "brew"
+# commands = ["brew update", "brew upgrade"]
+#
+# [[task]]
+# name = "brew-cleanup"
+# enabled = false
+# requires = "brew"
+# commands = ["brew cleanup"]
+#
+# [[task]]
+# name = "dotfiles"
+# dir = "~/dotfiles"
+# env = { GIT_TERMINAL_PROMPT = "0" }
+# commands = ["git pull --ff-only"]
